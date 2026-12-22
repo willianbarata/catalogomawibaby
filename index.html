@@ -138,6 +138,8 @@ function waProduto(p){
 }
 const val = (p, k) => (INFO[p.id] && INFO[p.id][k] !== undefined) ? INFO[p.id][k] : (k === "nome" ? p.nome : "");
 let filtro = "Todos";
+// Vídeo sempre como primeira visualização (fotos depois, na mesma ordem)
+PRODUTOS.forEach(p => p.midia.sort((a, b) => (a.t === "vid" ? 0 : 1) - (b.t === "vid" ? 0 : 1)));
 
 function chips(){
   const cats = ["Todos", ...new Set(PRODUTOS.map(p => p.cat))];
@@ -145,7 +147,7 @@ function chips(){
 }
 function heroHTML(m){
   return m.t === "img" ? `<img src="${m.src}" alt="" loading="lazy">`
-    : `<video src="${m.src}" poster="${m.poster}" muted loop playsinline autoplay></video>`;
+    : `<video src="${m.src}" poster="${m.poster}" muted loop playsinline preload="none"></video>`;
 }
 function render(){
   grid.innerHTML = PRODUTOS.filter(p => filtro==="Todos" || p.cat===filtro).map(p => `
@@ -178,7 +180,7 @@ grid.addEventListener("click", e => {
   const t = e.target.closest(".thumbs button");
   if(t){ const i = +t.dataset.i; const h = card.querySelector(".hero"); h.dataset.i = i;
     h.querySelector("img,video").outerHTML = heroHTML(p.midia[i]);
-    card.querySelectorAll(".thumbs button").forEach(b => b.classList.toggle("on", b===t)); return; }
+    card.querySelectorAll(".thumbs button").forEach(b => b.classList.toggle("on", b===t)); watchVideos(); return; }
   if(e.target.closest(".hero")) openLB(p, +card.querySelector(".hero").dataset.i);
 });
 
@@ -194,6 +196,13 @@ const closeLB = () => { lb.classList.remove("on"); document.getElementById("lbc"
 lb.querySelector(".x").onclick = closeLB; lb.onclick = e => { if(e.target===lb) closeLB(); };
 document.onkeydown = e => { if(!lb.classList.contains("on")) return; if(e.key==="Escape") closeLB(); if(e.key==="ArrowLeft") mv(-1); if(e.key==="ArrowRight") mv(1); };
 
+// Só toca o vídeo que está aparecendo na tela (economiza internet no celular)
+const vidObs = new IntersectionObserver(es => es.forEach(e => {
+  const v = e.target;
+  if (e.isIntersecting) { v.preload = "auto"; v.play().catch(() => {}); } else v.pause();
+}), { threshold: 0.35 });
+function watchVideos(){ document.querySelectorAll(".hero video").forEach(v => { if(!v.dataset.w){ v.dataset.w = 1; vidObs.observe(v); } }); }
+const _render = render; render = function(){ _render(); watchVideos(); };
 chips(); render();
 const fab = document.createElement("a");
 fab.className = "wa-fab"; fab.target = "_blank"; fab.rel = "noopener";
